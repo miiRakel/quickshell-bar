@@ -86,10 +86,9 @@ PanelWindow {
         // "see-through" while hovering between apps.
         // 0.6 still read as "see-through" over an already-dark window behind
         // it (e.g. a dark-mode webpage) — Theme.bg and that background are
-        // close enough in tone that blending barely changes anything. 0.85
-        // (matching the same fix in Thunar's dropdown menus) stays solid
-        // regardless of what's behind, at a small cost to the glassy look.
-        color: Qt.alpha(Theme.bg, 0.85)
+        // close enough in tone that blending barely changes anything. Now
+        // shared with every other popup via Theme.panelAlpha (default 88%).
+        color: Qt.alpha(Theme.bg, Theme.panelAlpha)
         border.color: Theme.border
         border.width: 1
         radius: Theme.radius

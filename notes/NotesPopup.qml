@@ -90,7 +90,7 @@ PanelWindow {
         // near-black Theme.bg tint is nearly invisible over a dark desktop —
         // the popup looked like it had holes in it. 0.6 stays translucent
         // enough for the Hyprland blur layer rule to still read as glassy.
-        color: Qt.alpha(Theme.bg, 0.6)
+        color: Qt.alpha(Theme.bg, Theme.panelAlpha)
         border.color: Theme.border
         border.width: 1
         radius: Theme.radius
@@ -448,7 +448,7 @@ PanelWindow {
         width: 24
         height: 24
         radius: Theme.radiusSmall
-        color: alarmMa.containsMouse ? Theme.surfaceHi : Qt.alpha(Theme.bg, 0.85)
+        color: alarmMa.containsMouse ? Theme.surfaceHi : Qt.alpha(Theme.bg, Theme.panelAlpha)
         border.color: Theme.border
         border.width: 1
         opacity: panel.wantOpen ? 1.0 : 0.0
@@ -488,7 +488,7 @@ PanelWindow {
         width: 24
         height: 24
         radius: Theme.radiusSmall
-        color: pomodoroMa.containsMouse ? Theme.surfaceHi : Qt.alpha(Theme.bg, 0.85)
+        color: pomodoroMa.containsMouse ? Theme.surfaceHi : Qt.alpha(Theme.bg, Theme.panelAlpha)
         border.color: Theme.border
         border.width: 1
         opacity: panel.wantOpen ? 1.0 : 0.0

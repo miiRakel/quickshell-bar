@@ -14,10 +14,13 @@
 import QtQuick
 import QtQuick.Effects
 import Quickshell
+import Quickshell.Wayland
 import qs
 
 PopupWindow {
     id: cal
+
+    // Backdrop blur behind the card (Hyprland ext-background-effect-v1).
 
     required property Item anchorItem
     property date today: new Date()
@@ -115,9 +118,10 @@ PopupWindow {
     }
 
     Rectangle {
+        id: bgCard
         anchors.fill: parent
         anchors.margins: 12
-        color: Theme.bg
+        color: Qt.alpha(Theme.bg, Theme.panelAlpha)
         border.color: Theme.border
         border.width: 1
         radius: Theme.radius
@@ -136,19 +140,22 @@ PopupWindow {
         layer.enabled: true
         layer.effect: MultiEffect {
             shadowEnabled: true
-            shadowColor: Qt.rgba(0, 0, 0, 0.5)
+            shadowColor: Qt.rgba(0, 0, 0, 0.25)
             shadowVerticalOffset: 4
             shadowHorizontalOffset: 0
             shadowBlur: 0.6
         }
 
-        // Hover detector behind everything (does not eat clicks).
-        MouseArea {
-            anchors.fill: parent
-            z: -1
-            hoverEnabled: true
-            acceptedButtons: Qt.NoButton
-            onContainsMouseChanged: cal.hoveringPopup = containsMouse
+        // Hover detector. HoverHandler, not MouseArea: a MouseArea only
+        // gets hover updates while it's the TOPMOST item under the cursor,
+        // so the moment the mouse enters a nested MouseArea (prev/next/
+        // title/month cell), this one would stop reporting containsMouse
+        // and hoveringPopup would drop to false — instantly closing the
+        // calendar while hovering the very buttons meant to navigate it.
+        // HoverHandler is a non-exclusive pointer handler and keeps
+        // tracking correctly no matter what's layered on top.
+        HoverHandler {
+            onHoveredChanged: cal.hoveringPopup = hovered
         }
 
         // Header: ‹  Title  ›

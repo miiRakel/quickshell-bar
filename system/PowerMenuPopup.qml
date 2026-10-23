@@ -7,12 +7,15 @@
 import QtQuick
 import QtQuick.Effects
 import Quickshell
+import Quickshell.Wayland
 import qs
 import qs.compositor
 import qs.lock
 
 PopupWindow {
     id: popup
+
+    // Backdrop blur behind the card (Hyprland ext-background-effect-v1).
 
     required property Item anchorItem
 
@@ -65,7 +68,7 @@ PopupWindow {
         id: container
         anchors.fill: parent
         anchors.margins: 12
-        color: Theme.bg
+        color: Qt.alpha(Theme.bg, Theme.panelAlpha)
         border.color: Theme.border
         border.width: 1
         radius: Theme.radius
@@ -84,7 +87,7 @@ PopupWindow {
         layer.enabled: true
         layer.effect: MultiEffect {
             shadowEnabled: true
-            shadowColor: Qt.rgba(0, 0, 0, 0.5)
+            shadowColor: Qt.rgba(0, 0, 0, 0.25)
             shadowVerticalOffset: 4
             shadowHorizontalOffset: 0
             shadowBlur: 0.6

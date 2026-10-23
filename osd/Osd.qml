@@ -55,6 +55,7 @@ PanelWindow {
     // the OSD precisely when the user can't see anything else to confirm
     // the volume / brightness change worked.
     WlrLayershell.layer: WlrLayer.Overlay
+    
 
     // Surface adds 24 px in each axis for shadow padding (12 px each side).
     implicitWidth: pill.implicitWidth + 24
@@ -94,7 +95,7 @@ PanelWindow {
         layer.enabled: true
         layer.effect: MultiEffect {
             shadowEnabled: true
-            shadowColor: Qt.rgba(0, 0, 0, 0.5)
+            shadowColor: Qt.rgba(0, 0, 0, 0.25)
             shadowVerticalOffset: 4
             shadowHorizontalOffset: 0
             shadowBlur: 0.6

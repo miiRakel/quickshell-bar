@@ -16,6 +16,9 @@ import qs.polkit
 
 PanelWindow {
     id: panel
+    WlrLayershell.namespace: "quickshell-popup"
+
+    // Backdrop blur behind the dialog card (Hyprland ext-background-effect-v1).
 
     required property var modelData
     required property string focusedOutput
@@ -139,7 +142,7 @@ PanelWindow {
         Rectangle {
             id: cardBg
             anchors.fill: parent
-            color: Theme.bg
+            color: Qt.alpha(Theme.bg, Theme.panelAlpha)
             radius: Theme.radius
             border.width: 1
             border.color: PolkitService.errorFlash ? Theme.error : Theme.border
@@ -148,7 +151,7 @@ PanelWindow {
             layer.enabled: true
             layer.effect: MultiEffect {
                 shadowEnabled: true
-                shadowColor: Qt.rgba(0, 0, 0, 0.45)
+                shadowColor: Qt.rgba(0, 0, 0, 0.25)
                 shadowBlur: 0.6
                 shadowVerticalOffset: 4
             }

@@ -45,6 +45,15 @@ Singleton {
     readonly property int radius:      Local.get("radius",      6)
     readonly property int radiusSmall: Local.get("radiusSmall", 4)
 
+    // ---- Surface opacity ----
+    // How opaque the bar and every popup card are, in percent. One knob
+    // instead of a literal per popup: 35% (the glass look) left light text
+    // unreadable over a light window and showed the window behind straight
+    // through, because PopupWindow cards get no backdrop blur. 88 keeps a
+    // hint of the wallpaper while staying readable over anything.
+    readonly property int  panelOpacity: Local.get("panelOpacity", 88)
+    readonly property real panelAlpha:   Math.max(0, Math.min(100, panelOpacity)) / 100
+
     // ---- Animations ----
     readonly property int animFast: Local.get("animFast", 100)
     readonly property int animMed:  Local.get("animMed",  140)

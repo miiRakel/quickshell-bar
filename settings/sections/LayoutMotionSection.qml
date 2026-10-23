@@ -30,6 +30,21 @@ Column {
         unitSuffix: "px"
     }
 
+    SectionHeader { label: "SURFACE OPACITY (%)" }
+    NumberSlider {
+        settingKey: "panelOpacity"
+        label: "panelOpacity"
+        minValue: 30; maxValue: 100; defaultValue: 88
+        unitSuffix: "%"
+    }
+
+    SectionHeader { label: "BAR SHAPE" }
+    ToggleRow {
+        settingKey: "diagonalBar"
+        label: "diagonalBar"
+        defaultValue: true
+    }
+
     SectionHeader { label: "ANIMATION (ms)" }
     NumberSlider {
         settingKey: "animFast"

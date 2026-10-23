@@ -25,6 +25,9 @@ import qs.wallpaper
 
 PanelWindow {
     id: panel
+    WlrLayershell.namespace: "quickshell-popup"
+
+    // Backdrop blur behind the card (Hyprland ext-background-effect-v1).
 
     required property var modelData
     required property string focusedOutput
@@ -63,7 +66,7 @@ PanelWindow {
         anchors.fill: parent
         anchors.margins: 12
 
-        color: Theme.bg
+        color: Qt.alpha(Theme.bg, Theme.panelAlpha)
         border.color: Theme.border
         border.width: 1
         radius: Theme.radius
@@ -82,7 +85,7 @@ PanelWindow {
         layer.enabled: true
         layer.effect: MultiEffect {
             shadowEnabled: true
-            shadowColor: Qt.rgba(0, 0, 0, 0.5)
+            shadowColor: Qt.rgba(0, 0, 0, 0.25)
             shadowVerticalOffset: 4
             shadowHorizontalOffset: 0
             shadowBlur: 0.6

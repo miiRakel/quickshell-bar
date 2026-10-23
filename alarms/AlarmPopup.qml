@@ -96,7 +96,7 @@ PanelWindow {
             margins: 12
         }
         width: panel.cardWidth
-        color: Qt.alpha(Theme.bg, 0.6)
+        color: Qt.alpha(Theme.bg, Theme.panelAlpha)
         border.color: Theme.border
         border.width: 1
         radius: Theme.radius
@@ -466,7 +466,7 @@ PanelWindow {
         width: 24
         height: 24
         radius: Theme.radiusSmall
-        color: backMa.containsMouse ? Theme.surfaceHi : Qt.alpha(Theme.bg, 0.6)
+        color: backMa.containsMouse ? Theme.surfaceHi : Qt.alpha(Theme.bg, Theme.panelAlpha)
         border.color: Theme.border
         border.width: 1
         opacity: panel.wantOpen ? 1.0 : 0.0

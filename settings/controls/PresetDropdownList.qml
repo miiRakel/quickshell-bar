@@ -31,7 +31,7 @@ Rectangle {
     width: 280
     height: listCol.implicitHeight + 8
     radius: Theme.radiusSmall
-    color: Theme.bg
+    color: Qt.alpha(Theme.bg, Theme.panelAlpha)
     border.color: Theme.border
     border.width: 1
 

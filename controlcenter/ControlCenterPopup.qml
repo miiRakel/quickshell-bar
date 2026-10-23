@@ -13,6 +13,7 @@
 import QtQuick
 import QtQuick.Effects
 import Quickshell
+import Quickshell.Wayland
 import qs
 import qs.controlcenter
 import qs.network
@@ -20,9 +21,12 @@ import qs.bluetooth
 import qs.system
 import qs.weather
 import qs.settings
+import qs.media
 
 PopupWindow {
     id: popup
+
+    // Backdrop blur behind the card (Hyprland ext-background-effect-v1).
 
     required property Item anchorItem
 
@@ -65,7 +69,11 @@ PopupWindow {
     // Detail views (Network, Bluetooth, Cities) still scroll internally
     // when their list overflows.
     implicitWidth:  440 + 24  // 24 = shadow padding (12 each side)
-    implicitHeight: 520 + 24
+    readonly property var _mp: MediaService.currentPlayer
+    readonly property bool _hasMedia: !!(MediaService.hasPlayers && _mp
+        && ((_mp.trackTitle && _mp.trackTitle.length > 0)
+            || (_mp.trackArtist && _mp.trackArtist.length > 0)))
+    implicitHeight: (_hasMedia ? 420 : 344) + 24
 
     // ---- Card surface ----
     Rectangle {
@@ -73,7 +81,7 @@ PopupWindow {
         anchors.fill: parent
         anchors.margins: 12
 
-        color: Theme.bg
+        color: Qt.alpha(Theme.bg, Theme.panelAlpha)
         border.color: Theme.border
         border.width: 1
         radius: Theme.radius
@@ -92,7 +100,7 @@ PopupWindow {
         layer.enabled: true
         layer.effect: MultiEffect {
             shadowEnabled: true
-            shadowColor: Qt.rgba(0, 0, 0, 0.5)
+            shadowColor: Qt.rgba(0, 0, 0, 0.25)
             shadowVerticalOffset: 4
             shadowHorizontalOffset: 0
             shadowBlur: 0.6

@@ -66,7 +66,13 @@ Singleton {
     }
 
     function updateAlarm(id, fields) {
-        root.alarms = root.alarms.map(a => a.id === id ? Object.assign({}, a, fields) : a);
+        root.alarms = root.alarms
+            .map(a => a.id === id ? Object.assign({}, a, fields) : a)
+            .sort((a, b) => (a.hour * 60 + a.minute) - (b.hour * 60 + b.minute));
+        // Rescheduling an alarm that already went off today must let it fire
+        // again at its new time, so forget today's "already fired" mark.
+        if ("hour" in fields || "minute" in fields || "days" in fields)
+            delete root._firedToday[root._fireKey({ id: id })];
         _save();
     }
 

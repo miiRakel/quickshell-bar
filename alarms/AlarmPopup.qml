@@ -1,5 +1,7 @@
 // AlarmPopup.qml
-// Recurring alarms: set a time, pick weekdays, optional label. Triggered
+// Recurring alarms: set a time, pick weekdays, optional label. Click an
+// existing alarm to load it into the same form and edit it in place.
+// Triggered
 // from the small clock button in NotesPopup, or via IPC
 // (`qs ipc call alarms open/close/toggle`). One panel per monitor; only
 // the focused-monitor's panel is visible.
@@ -54,6 +56,8 @@ PanelWindow {
         function onPopupOpenChanged() {
             if (AlarmService.popupOpen)
                 Qt.callLater(() => bgCard.forceActiveFocus());
+            else if (panel.editingId !== "")
+                panel.cancelEdit();
         }
     }
 
@@ -65,6 +69,8 @@ PanelWindow {
     property string draftTime: ""
     property var draftDays: []
     property string draftLabel: ""
+    // Non-empty while an existing alarm is loaded into the form for editing.
+    property string editingId: ""
 
     function toggleDraftDay(v) {
         const i = draftDays.indexOf(v);
@@ -76,11 +82,37 @@ PanelWindow {
         if (!m) return;
         const hour = parseInt(m[1], 10);
         if (hour > 23) return;
-        AlarmService.addAlarm(hour, parseInt(m[2], 10), draftDays, draftLabel);
+        const minute = parseInt(m[2], 10);
+        if (editingId !== "")
+            AlarmService.updateAlarm(editingId, {
+                hour: hour, minute: minute,
+                days: draftDays.slice(), label: draftLabel.trim()
+            });
+        else
+            AlarmService.addAlarm(hour, minute, draftDays, draftLabel);
+        editingId = "";
         draftTime = "";
         draftDays = [];
         draftLabel = "";
         timeInput.forceActiveFocus();
+    }
+
+    // Load an existing alarm into the form. Clicking the alarm that is
+    // already being edited again backs out of editing.
+    function startEdit(alarm) {
+        if (editingId === alarm.id) { cancelEdit(); return; }
+        editingId = alarm.id;
+        draftTime = _fmt(alarm);
+        draftDays = alarm.days.slice();
+        draftLabel = alarm.label || "";
+        timeInput.forceActiveFocus();
+    }
+
+    function cancelEdit() {
+        editingId = "";
+        draftTime = "";
+        draftDays = [];
+        draftLabel = "";
     }
 
     function _fmt(alarm) {
@@ -104,7 +136,8 @@ PanelWindow {
         focus: true
         Keys.onPressed: event => {
             if (event.key === Qt.Key_Escape) {
-                AlarmService.closePopup();
+                if (panel.editingId !== "") panel.cancelEdit();
+                else                        AlarmService.closePopup();
                 event.accepted = true;
             }
         }
@@ -137,7 +170,7 @@ PanelWindow {
             spacing: 8
 
             Text {
-                text: "Alarms"
+                text: panel.editingId !== "" ? "Edit alarm" : "Alarms"
                 color: Theme.text
                 font.family: Theme.fontMono
                 font.pixelSize: Theme.fontSizeLarge
@@ -192,7 +225,9 @@ PanelWindow {
 
                     Rectangle {
                         id: labelBox
-                        width: parent.width - timeBox.width - addBtn.width - parent.spacing * 2
+                        width: parent.width - timeBox.width - addBtn.width
+                               - (cancelBtn.visible ? cancelBtn.width : 0)
+                               - parent.spacing * (cancelBtn.visible ? 3 : 2)
                         height: 32
                         radius: Theme.radiusSmall
                         color: Theme.surface
@@ -238,7 +273,7 @@ PanelWindow {
                         Text {
                             anchors.centerIn: parent
                             // Font Awesome 7 Solid:  plus
-                            text: ""
+                            text: panel.editingId !== "" ? "\uf00c" : ""
                             color: Theme.text
                             font.family: Theme.fontIcon
                             font.styleName: "Solid"
@@ -252,6 +287,38 @@ PanelWindow {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: panel.submitDraft()
+                        }
+                    }
+
+                    // Cancel editing -- only shown while an alarm is loaded into the form.
+                    Rectangle {
+                        id: cancelBtn
+                        visible: panel.editingId !== ""
+                        width: 32
+                        height: 32
+                        radius: Theme.radiusSmall
+                        color: cancelMa.containsMouse ? Theme.surfaceHi : Theme.surface
+                        border.color: Theme.border
+                        border.width: 1
+                        Behavior on color { ColorAnimation { duration: Theme.animFast } }
+
+                        Text {
+                            anchors.centerIn: parent
+                            // Font Awesome 7 Solid: xmark
+                            text: "\uf00d"
+                            color: Theme.text
+                            font.family: Theme.fontIcon
+                            font.styleName: "Solid"
+                            font.pixelSize: 12
+                            renderType: Text.NativeRendering
+                        }
+
+                        MouseArea {
+                            id: cancelMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: panel.cancelEdit()
                         }
                     }
                 }
@@ -319,7 +386,10 @@ PanelWindow {
                     width: ListView.view.width
                     height: 44
                     radius: Theme.radiusSmall
-                    color: rowMa.containsMouse ? Theme.surface : "transparent"
+                    readonly property bool editing: panel.editingId === row.modelData.id
+                    color: (rowMa.containsMouse || row.editing) ? Theme.surface : "transparent"
+                    border.color: Theme.accent
+                    border.width: row.editing ? 1 : 0
                     Behavior on color { ColorAnimation { duration: Theme.animFast } }
                     opacity: row.modelData.enabled ? 1.0 : 0.45
 
@@ -422,7 +492,10 @@ PanelWindow {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: AlarmService.removeAlarm(row.modelData.id)
+                                onClicked: {
+                                    if (panel.editingId === row.modelData.id) panel.cancelEdit();
+                                    AlarmService.removeAlarm(row.modelData.id);
+                                }
                             }
                         }
                     }
@@ -431,7 +504,9 @@ PanelWindow {
                         id: rowMa
                         anchors.fill: parent
                         hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
                         z: -1
+                        onClicked: panel.startEdit(row.modelData)
                     }
                 }
 

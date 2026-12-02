@@ -218,6 +218,7 @@ Item {
         // PopupController mutex auto-closes the CC when it opens.
         // No chevron because there's no in-CC detail view.
         Tile {
+            visible: false
             width: root._tileWidth
             height: root._tileHeight
             icon: "\uf03e"
@@ -245,6 +246,7 @@ Item {
         // alone is unambiguous in context (the user knows which theme
         // family they're on from the Theme tab).
         Tile {
+            visible: false
             width: root._tileWidth
             height: root._tileHeight
             icon: ThemePresets.currentTheme && ThemePresets.currentTheme.kind === "light"

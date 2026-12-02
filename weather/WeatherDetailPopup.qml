@@ -153,7 +153,8 @@ PanelWindow {
                         font.family: Theme.fontIcon
                         font.styleName: "Solid"
                         font.pixelSize: 12
-                        renderType: Text.NativeRendering
+                        renderType: Text.CurveRendering   // spins: bitmap glyphs look pixelated rotated, and QtRendering adds colour fringes
+                        font.hintingPreference: Font.PreferNoHinting
                         RotationAnimation on rotation {
                             running: WeatherService.loading
                             from: 0; to: 360

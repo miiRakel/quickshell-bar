@@ -254,7 +254,8 @@ Rectangle {
                     font.family: Theme.fontIcon
                     font.styleName: "Solid"
                     font.pixelSize: 11
-                    renderType: Text.NativeRendering
+                    renderType: Text.CurveRendering   // spins: bitmap glyphs look pixelated rotated, and QtRendering adds colour fringes
+                    font.hintingPreference: Font.PreferNoHinting
 
                     // Continuous spin while the fetch is in flight; one-shot
                     // spin on manual click for tactile feedback even when

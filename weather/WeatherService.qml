@@ -204,6 +204,7 @@ Singleton {
     // approximations from public sources (OpenStreetMap node centroids).
     // KNMI HARMONIE-AROME is a 2 km grid, so sub-km precision is moot.
     readonly property var cities: [
+        { label: "Göteborg",    lat: 57.7089, lon: 11.9746 },
         { label: "Amsterdam",   lat: 52.3676, lon:  4.9041 },
         { label: "Rotterdam",   lat: 51.9244, lon:  4.4777 },
         { label: "Den Haag",    lat: 52.0705, lon:  4.3007 },

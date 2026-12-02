@@ -10,6 +10,7 @@ import Quickshell.Wayland
 import qs
 import qs.lock
 import qs.wallpaper
+import Quickshell.Io
 
 WlSessionLockSurface {
     id: surface
@@ -42,6 +43,16 @@ WlSessionLockSurface {
         onTriggered: surface.now = new Date()
     }
 
+    // skwd's current wallpaper, read once when the lock surface is created.
+    FileView {
+        id: skwdWall
+        path: Quickshell.env("HOME") + "/.cache/skwd-wall-v2/last-wallpaper.json"
+        blockLoading: true
+    }
+    readonly property string skwdPath: {
+        try { return JSON.parse(skwdWall.text()).path || ""; } catch (e) { return ""; }
+    }
+
     // ---- Background: wallpaper + blur + darkening overlay ----
 
     Image {
@@ -50,7 +61,8 @@ WlSessionLockSurface {
         // Per-monitor wallpaper from the in-shell module. Falls back to
         // WallpaperService.lastSetPath inside pathFor() for hot-plugged
         // monitors with no saved entry. Empty string → solid bg.
-        source: WallpaperService.pathFor(surface.screen ? surface.screen.name : "")
+        source: surface.skwdPath !== "" ? "file://" + surface.skwdPath
+                                        : WallpaperService.pathFor(surface.screen ? surface.screen.name : "")
         visible: source.toString() !== ""
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
@@ -64,7 +76,7 @@ WlSessionLockSurface {
         layer.enabled: true
         layer.effect: MultiEffect {
             blurEnabled: true
-            blur: 1.0          // 0..1 normalized strength
+            blur: 0.5          // 0..1 normalized strength
             blurMax: 64        // max kernel radius in px
             blurMultiplier: 1.0
         }

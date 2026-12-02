@@ -38,7 +38,12 @@ Row {
                 // workspaces (idx is a string, e.g. Hyprland special) keep
                 // their incoming order via stable sort.
                 return Compositor.workspaces
-                    .filter(w => w.output === root.output)
+                    .filter(w => {
+                        if (w.output !== root.output) return false;
+                        const nm = String(w.name || "");
+                        const lb = String(w.label !== undefined ? w.label : "");
+                        return nm.indexOf("special") !== 0 && lb.indexOf("special") !== 0;
+                    })
                     .slice()
                     .sort((a, b) => {
                         const an = (typeof a.idx === "number") ? a.idx : 0;

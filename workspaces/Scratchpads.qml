@@ -1,33 +1,22 @@
 // Scratchpads.qml
-// T / S chips for the terminal and music scratchpads (Hyprland special
-// workspaces). A chip lights up while its scratchpad is open on this monitor.
+// T / S chips for the terminal and music scratchpads. A chip lights up while
+// its scratchpad is open on this monitor. Goes through Compositor, so it
+// shows nothing on compositors without scratchpads.
 
 import QtQuick
-import Quickshell.Hyprland
 import qs
+import qs.compositor
 
 Row {
     id: root
 
     required property string output   // monitor name, e.g. "HDMI-A-1"
 
-    // Special workspace open on THIS monitor ("" = none), e.g. "special:music"
-    property string activeSpecial: ""
+    // Scratchpad open on THIS monitor ("" = none), e.g. "music"
+    readonly property string active: Compositor.activeScratchpads[root.output] || ""
 
+    visible: Compositor.supportsScratchpads
     spacing: 4
-
-    Connections {
-        target: Hyprland
-        function onRawEvent(event) {
-            if (event === null || event === undefined || event.name !== "activespecial") return;
-            // Payload: "<workspace name>,<monitor>"; empty name = closed
-            const d = event.data || "";
-            const comma = d.lastIndexOf(",");
-            if (comma < 0) return;
-            if (d.substring(comma + 1) !== root.output) return;
-            root.activeSpecial = d.substring(0, comma);
-        }
-    }
 
     Repeater {
         model: [
@@ -37,13 +26,13 @@ Row {
         delegate: MouseArea {
             id: chip
             required property var modelData
-            readonly property bool lit: root.activeSpecial === "special:" + modelData.key
+            readonly property bool lit: root.active === modelData.key
 
             implicitWidth: 22
             implicitHeight: 22
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: Hyprland.dispatch('hl.dsp.workspace.toggle_special("' + modelData.key + '")')
+            onClicked: Compositor.dispatchScratchpad(modelData.key)
 
             Rectangle {
                 anchors.fill: parent

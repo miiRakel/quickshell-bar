@@ -76,6 +76,12 @@ QtObject {
     // with a `keyboard,layout` payload. We only care about the layout half.
     property string currentLayout: ""
 
+    // Scratchpads are Hyprland special workspaces. Maps monitor name to the
+    // scratchpad open on it, without the "special:" prefix ("terminal",
+    // "music"); a monitor with none open is absent or "". Replaced
+    // wholesale on every change so bindings re-evaluate.
+    property var activeScratchpads: ({})
+
     signal windowFocused(var id)
 
     // ---- Wiring ----
@@ -99,6 +105,17 @@ QtObject {
         target: Hyprland
         function onRawEvent(event) {
             if (!event) return;
+            if (event.name === "activespecial") {
+                // Payload: "<workspace name>,<monitor>"; empty name = closed
+                const d = event.data || "";
+                const comma = d.lastIndexOf(",");
+                if (comma >= 0) {
+                    const next = Object.assign({}, root.activeScratchpads);
+                    next[d.substring(comma + 1)] = d.substring(0, comma).replace(/^special:/, "");
+                    root.activeScratchpads = next;
+                }
+                return;
+            }
             if (event.name === "activelayout") {
                 // Payload format: "<keyboard-name>,<layout-name>"
                 const data = event.data || "";
@@ -136,6 +153,12 @@ QtObject {
         // lifecycle (uwsm and friends) this skips their ordered shutdown —
         // set `logoutCommand` in config.jsonc to override the button.
         Hyprland.dispatch("hl.dsp.exit()");
+    }
+
+    // Toggle a scratchpad (special workspace) by name. stringify so the name
+    // becomes a Lua string literal and cannot inject into the evaluated Lua.
+    function dispatchScratchpad(name) {
+        Hyprland.dispatch("hl.dsp.workspace.toggle_special(" + JSON.stringify(String(name)) + ")");
     }
 
     // Hyprland's dpms dispatcher takes `action = "enable" | "disable"` in the

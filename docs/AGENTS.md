@@ -176,6 +176,9 @@ Compositor.dispatchFocusWorkspace(idx)   // click-to-focus a chip
 Compositor.dispatchLogout()              // power-menu Logout button
 Compositor.supportsNightLight            // bool — backend implements the call below
 Compositor.dispatchNightLight(kelvin)    // 0 = filter off; optional, probed not assumed
+Compositor.supportsScratchpads           // bool — Hyprland only (special workspaces)
+Compositor.activeScratchpads             // {monitor: "terminal"|"music"|""} — optional
+Compositor.dispatchScratchpad(name)      // toggle a scratchpad; optional, probed not assumed
 ```
 
 `label` is **optional**: the text a chip renders when it differs from `idx`.

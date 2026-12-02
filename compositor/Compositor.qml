@@ -21,6 +21,10 @@ pragma Singleton
 //                        consumers use it to dismiss popups
 //   dispatchFocusWorkspace(idx)  - click-to-focus a chip
 //   dispatchLogout()             - power menu's Logout action
+//   supportsScratchpads          - bool, true when the backend has scratchpads
+//   activeScratchpads            - map of monitor name to the open scratchpad
+//                                  name, empty when none (Hyprland only)
+//   dispatchScratchpad(name)     - toggle a scratchpad; optional, probed
 //   dispatchDpms(on)             - power monitors on/off, driven by
 //                                  IdleService's DPMS stage. No-op on the
 //                                  stub backend, so idle-blank simply does
@@ -148,5 +152,18 @@ Singleton {
 
     function dispatchNightLight(kelvin) {
         if (backend && backend.dispatchNightLight) backend.dispatchNightLight(kelvin);
+    }
+
+    // Scratchpads are optional the same way: only Hyprland has special
+    // workspaces, so the other backends leave these undefined and the bar
+    // hides its T/S chips instead of showing dead ones.
+    readonly property bool supportsScratchpads:
+        backend ? backend.dispatchScratchpad !== undefined : false
+
+    readonly property var activeScratchpads:
+        (backend && backend.activeScratchpads) ? backend.activeScratchpads : ({})
+
+    function dispatchScratchpad(name) {
+        if (backend && backend.dispatchScratchpad) backend.dispatchScratchpad(name);
     }
 }

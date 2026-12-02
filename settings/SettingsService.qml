@@ -26,15 +26,14 @@ Singleton {
 
     property bool popupOpen: false
 
-    // Active tab. One of: "theme" | "colors" | "typography" | "layout"
-    // | "behavior". Reset to "theme" on each open — the lighter-touch
-    // entry point. Users browsing settings land on the visual catalogue
-    // first; if they want to drill into individual colour overrides
-    // they're one click into "Colours" away.
+    // Active tab. The tab row shows "typography", "layout" and "behavior".
+    // "theme" and "colors" are hidden from the row but their sections still
+    // exist in SettingsPopup, so they remain valid keys. Reset to "layout"
+    // on each open.
     property string activeTab: "layout"
 
     function setTab(name) {
-        if (!name) name = "theme";
+        if (!name) name = "layout";
         root.activeTab = name;
     }
 

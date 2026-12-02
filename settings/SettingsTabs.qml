@@ -15,10 +15,9 @@ Row {
 
     spacing: 6
 
-    // Each tab: { key, label }. Order is the visual order.
-    // Theme leads — it's the lighter-touch entry point (one-click
-    // palette swaps) and surfaces the new feature where users will
-    // look first.
+    // Each tab: { key, label }. Order is the visual order. The Theme and
+    // Colours tabs are left out on purpose (their sections still exist in
+    // SettingsPopup); Layout & Motion is where the popup opens.
     readonly property var _tabs: [
         { key: "typography", label: "Typography" },
         { key: "layout",     label: "Layout & Motion" },

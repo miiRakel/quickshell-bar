@@ -20,8 +20,6 @@ Row {
     // palette swaps) and surfaces the new feature where users will
     // look first.
     readonly property var _tabs: [
-        { key: "theme",      label: "Theme" },
-        { key: "colors",     label: "Colours" },
         { key: "typography", label: "Typography" },
         { key: "layout",     label: "Layout & Motion" },
         { key: "behavior",   label: "Behaviour" }

@@ -31,7 +31,7 @@ Singleton {
     // entry point. Users browsing settings land on the visual catalogue
     // first; if they want to drill into individual colour overrides
     // they're one click into "Colours" away.
-    property string activeTab: "theme"
+    property string activeTab: "layout"
 
     function setTab(name) {
         if (!name) name = "theme";
@@ -43,7 +43,7 @@ Singleton {
     function openPopup() {
         if (popupOpen) return;
         PopupController.open(root, () => root.closePopup());
-        root.activeTab = "theme";
+        root.activeTab = "layout";
         // Re-scan ~/.config/quickshell-bar/themes on every open so a
         // user-dropped theme file appears without a daemon restart.
         // Cheap (sub-ms for ~10 small JSONC files) and runs only on

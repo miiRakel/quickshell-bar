@@ -13,11 +13,16 @@ import qs.settings
 SettingRow {
     id: row
 
-    // Default boolean value when no override is set.
-    property bool defaultValue: false
+    // Default value when no override is set.
+    property var defaultValue: false
+
+    // The stored values for on and off. Booleans unless the switch picks
+    // between two named choices.
+    property var onValue: true
+    property var offValue: false
 
     readonly property bool currentValue:
-        Local.get(row.settingKey, row.defaultValue)
+        Local.get(row.settingKey, row.defaultValue) === row.onValue
 
     Rectangle {
         id: pill
@@ -45,7 +50,7 @@ SettingRow {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: Local.set(row.settingKey, !row.currentValue)
+            onClicked: Local.set(row.settingKey, row.currentValue ? row.offValue : row.onValue)
         }
     }
 }

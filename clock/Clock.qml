@@ -9,9 +9,12 @@ Row {
     id: root
     spacing: 10
 
+    // Short date and no seconds, for the minimal bar.
+    property bool compact: false
+
     SystemClock {
         id: clock
-        precision: SystemClock.Seconds
+        precision: root.compact ? SystemClock.Minutes : SystemClock.Seconds
     }
 
     // Date — hoverable trigger for the calendar.
@@ -33,8 +36,8 @@ Row {
         Text {
             id: dateText
             anchors.centerIn: parent
-            text: Qt.formatDateTime(clock.date, "ddd, MMM d")
-            color: (dateMouse.containsMouse || calendar.pinned) ? Theme.text : Theme.textDim
+            text: Qt.formatDateTime(clock.date, root.compact ? "ddd, d MMM" : "ddd, MMM d")
+            color: (root.compact || dateMouse.containsMouse || calendar.pinned) ? Theme.text : Theme.textDim
             font.family: Theme.fontMono
             font.pixelSize: Theme.fontSizeNormal
             Behavior on color { ColorAnimation { duration: Theme.animFast } }
@@ -62,6 +65,7 @@ Row {
 
     // Separator
     Text {
+        visible: !root.compact
         anchors.verticalCenter: parent.verticalCenter
         text: "—"
         color: Theme.textMuted
@@ -72,7 +76,7 @@ Row {
     // Time
     Text {
         anchors.verticalCenter: parent.verticalCenter
-        text: Qt.formatDateTime(clock.date, "HH:mm:ss")
+        text: Qt.formatDateTime(clock.date, root.compact ? "HH:mm" : "HH:mm:ss")
         color: Theme.text
         font.family: Theme.fontMono
         font.pixelSize: Theme.fontSizeNormal

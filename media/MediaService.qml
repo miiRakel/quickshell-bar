@@ -66,6 +66,22 @@ Singleton {
         return currentIndex >= 0 && currentIndex < list.length ? list[currentIndex] : null;
     }
 
+    // The Spotify desktop client, or null while it is not running.
+    readonly property var spotifyPlayer: {
+        const list = visiblePlayers;
+        for (let i = 0; i < list.length; i++) {
+            const name = list[i].dbusName || "";
+            if (name.indexOf("org.mpris.MediaPlayer2.spotify") === 0) return list[i];
+        }
+        return null;
+    }
+
+    // Make the popup act on a given player.
+    function pinPlayer(player) {
+        const i = visiblePlayers.indexOf(player);
+        if (i >= 0) pinnedIndex = i;
+    }
+
     readonly property bool hasPlayers: visiblePlayers.length > 0
     readonly property bool isPlaying:
         currentPlayer && currentPlayer.playbackState === MprisPlaybackState.Playing

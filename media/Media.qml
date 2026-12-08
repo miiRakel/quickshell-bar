@@ -12,8 +12,23 @@ import qs
 MouseArea {
     id: root
 
-    visible: MediaService.hasPlayers
-    implicitWidth: visible ? 22 : 0
+    // For the minimal bar: Spotify's track and artist beside the icon. The
+    // widget is then tied to Spotify and hidden while it is not running.
+    property bool spotifyTitle: false
+    readonly property var _player: spotifyTitle
+        ? MediaService.spotifyPlayer : MediaService.currentPlayer
+    readonly property string trackLine: {
+        const p = root._player;
+        if (!p) return "";
+        const title = p.trackTitle || "";
+        const artist = p.trackArtist || "";
+        if (title && artist) return title + " · " + artist;
+        return title || artist;
+    }
+    readonly property bool _titled: spotifyTitle && trackLine !== ""
+
+    visible: spotifyTitle ? MediaService.spotifyPlayer !== null : MediaService.hasPlayers
+    implicitWidth: !visible ? 0 : (_titled ? titleText.width + 28 : 22)
     implicitHeight: 22
     anchors.verticalCenter: parent ? parent.verticalCenter : undefined
 
@@ -23,9 +38,11 @@ MouseArea {
 
     onClicked: mouse => {
         if (mouse.button === Qt.LeftButton) {
+            if (root.spotifyTitle) MediaService.pinPlayer(root._player);
             popup.toggle();
         } else if (mouse.button === Qt.MiddleButton) {
-            MediaService.togglePlay();
+            if (!root.spotifyTitle) MediaService.togglePlay();
+            else if (root._player && root._player.canTogglePlaying) root._player.togglePlaying();
         }
     }
 
@@ -44,8 +61,24 @@ MouseArea {
     // not by changing the bar glyph (Theme.accent and Theme.text are
     // visually indistinguishable on this palette anyway).
     BarIcon {
-        anchors.centerIn: parent
+        id: noteIcon
+        anchors.verticalCenter: parent.verticalCenter
+        x: root._titled ? 4 : (root.width - width) / 2
         glyph: "\uf001"
+    }
+
+    Text {
+        id: titleText
+        visible: root._titled
+        anchors.left: noteIcon.right
+        anchors.leftMargin: 6
+        anchors.verticalCenter: parent.verticalCenter
+        width: Math.min(implicitWidth, 260)
+        elide: Text.ElideRight
+        text: root.trackLine
+        color: Theme.text
+        font.family: Theme.fontMono
+        font.pixelSize: Theme.fontSizeSmall
     }
 
     MediaPopup {
@@ -56,13 +89,6 @@ MouseArea {
     BarTooltip {
         anchorItem: root
         show: root.containsMouse && !popup.visible
-        text: {
-            const p = MediaService.currentPlayer;
-            if (!p) return "Media";
-            const title = p.trackTitle || "";
-            const artist = p.trackArtist || "";
-            if (title && artist) return title + " · " + artist;
-            return title || artist || "Media";
-        }
+        text: root.trackLine || "Media"
     }
 }

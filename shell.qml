@@ -102,11 +102,23 @@ ShellRoot {
 //         WallpaperLayer { }
     }
 
-    // Bar — one per monitor.
+    // Bar — one per monitor. Two styles, picked in Settings > Layout.
     Variants {
-        model: Quickshell.screens
+        model: Local.get("barStyle", "diagonal") === "minimal" ? [] : Quickshell.screens
 
         Bar { }
+    }
+    Variants {
+        model: Local.get("barStyle", "diagonal") === "minimal"
+            && !Local.get("minimalBlur", false) ? Quickshell.screens : []
+
+        MinimalBar { }
+    }
+    Variants {
+        model: Local.get("barStyle", "diagonal") === "minimal"
+            && Local.get("minimalBlur", false) ? Quickshell.screens : []
+
+        MinimalBar { frosted: true }
     }
 
     // Notification stack — one PanelWindow per monitor, ALWAYS visible.

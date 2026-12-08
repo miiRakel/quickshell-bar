@@ -21,7 +21,10 @@ Row {
 
     required property string output // monitor name, e.g. "DP-1"
 
-    spacing: 4
+    // Dots instead of numbered chips, the focused one stretched to a pill.
+    property bool minimal: false
+
+    spacing: minimal ? 6 : 4
 
     Repeater {
         // Read Compositor.workspaces directly so the binding tracks it.
@@ -67,8 +70,11 @@ Row {
             readonly property var label:
                 modelData.label !== undefined ? modelData.label : modelData.idx
 
-            implicitWidth: 22
+            implicitWidth: root.minimal ? (chip.focused ? 24 : 10) : 22
             implicitHeight: 22
+            Behavior on implicitWidth {
+                NumberAnimation { duration: Theme.animMed; easing.type: Easing.OutCubic }
+            }
             anchors.verticalCenter: parent ? parent.verticalCenter : undefined
 
             hoverEnabled: true
@@ -78,18 +84,23 @@ Row {
             // Chip background. Three resting states (focused / active / idle)
             // plus a hover overlay on idle chips.
             Rectangle {
-                anchors.fill: parent
-                radius: Theme.radiusSmall
+                anchors.centerIn: parent
+                width: parent.width
+                height: root.minimal ? 10 : parent.height
+                radius: root.minimal ? 5 : Theme.radiusSmall
                 color: chip.focused
                     ? Theme.accent
-                    : chip.active
-                        ? Theme.surfaceHi
-                        : (chip.containsMouse ? Theme.surface : "transparent")
+                    : root.minimal
+                        ? Qt.alpha(Theme.text, chip.active || chip.containsMouse ? 0.8 : 0.45)
+                        : chip.active
+                            ? Theme.surfaceHi
+                            : (chip.containsMouse ? Theme.surface : "transparent")
                 Behavior on color { ColorAnimation { duration: Theme.animMed } }
             }
 
             // Number label — always visible, mono, weight bumps on focus.
             Text {
+                visible: !root.minimal
                 anchors.centerIn: parent
                 text: chip.label
                 color: chip.focused ? Theme.accentText : Theme.text

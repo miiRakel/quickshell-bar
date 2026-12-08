@@ -38,11 +38,47 @@ Column {
         unitSuffix: "%"
     }
 
-    SectionHeader { label: "BAR SHAPE" }
+    // Only stored here. An external theme sync reads it and turns the
+    // wallpaper palette grey, for the shell and everything else it colours.
+    SectionHeader { label: "COLOURS" }
     ToggleRow {
-        settingKey: "diagonalBar"
-        label: "diagonalBar"
-        defaultValue: true
+        settingKey: "monochrome"
+        label: "monochrome"
+        defaultValue: false
+    }
+
+    // One key, two switches: turning one on turns the other off.
+    SectionHeader { label: "BAR STYLE" }
+    ToggleRow {
+        settingKey: "barStyle"
+        label: "diagonal"
+        defaultValue: "diagonal"
+        onValue: "diagonal"
+        offValue: "minimal"
+    }
+    ToggleRow {
+        settingKey: "barStyle"
+        label: "minimal"
+        defaultValue: "diagonal"
+        onValue: "minimal"
+        offValue: "diagonal"
+    }
+    ToggleRow {
+        settingKey: "minimalBlur"
+        label: "minimalBlur"
+        defaultValue: false
+    }
+    NumberSlider {
+        settingKey: "minimalBarOpacity"
+        label: "minimalOpacity"
+        minValue: 0; maxValue: 100; defaultValue: 38
+        unitSuffix: "%"
+    }
+    NumberSlider {
+        settingKey: "minimalBarGrey"
+        label: "minimalGrey"
+        minValue: 0; maxValue: 60; defaultValue: 24
+        unitSuffix: "%"
     }
 
     SectionHeader { label: "ANIMATION (ms)" }

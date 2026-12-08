@@ -1,6 +1,6 @@
 // Brightness.qml
-// Bar widget for backlight control. Hidden when no backlight device exists
-// (i.e. a desktop). Mirrors the Volume widget's controls:
+// Bar widget for screen brightness: an external DDC/CI monitor when one is
+// connected, else the laptop panel. Mirrors the Volume widget's controls:
 //   Left   -> toggle the brightness popup
 //   Wheel  -> +/- 5 % brightness
 
@@ -21,7 +21,11 @@ MouseArea {
     cursorShape: Qt.PointingHandCursor
     acceptedButtons: Qt.LeftButton
 
-    onClicked: popup.toggle()
+    // Re-read on open: the monitor's own buttons change it behind our back.
+    onClicked: {
+        OsdService.refreshMonitor();
+        popup.toggle();
+    }
 
     onWheel: wheel => {
         if (!OsdService.hasBrightness) return;

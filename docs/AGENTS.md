@@ -310,6 +310,7 @@ qs ipc call popups closeAll             # dismiss whatever's open
 qs ipc call settings open               # visual config editor (gear icon in CC also opens it)
 qs ipc call settings close
 qs ipc call settings toggle
+qs ipc call osd brightnessUp            # also brightnessDown / brightnessStatus; DDC/CI monitor first
 qs ipc call idle status                 # diagnostic: armed timeout + stage state
 qs ipc call idle enable                 # re-arm idle handling
 qs ipc call idle disable                # stay awake (same switch as the Caffeine tile)

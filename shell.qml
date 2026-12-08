@@ -433,6 +433,22 @@ ShellRoot {
         }
     }
 
+    // IPC: `qs ipc call osd brightnessUp` steps the same screen as the bar's
+    // brightness slider, an external DDC/CI monitor when there is one.
+    IpcHandler {
+        target: "osd"
+        function brightnessUp(): void {
+            OsdService.setBrightness(OsdService.brightnessRatio + 0.05);
+        }
+        function brightnessDown(): void {
+            OsdService.setBrightness(OsdService.brightnessRatio - 0.05);
+        }
+        function brightnessStatus(): string {
+            return (OsdService.useMonitor ? "monitor" : "laptop")
+                + ", " + Math.round(OsdService.brightnessRatio * 100) + "%";
+        }
+    }
+
     IpcHandler {
         target: "nightlight"
         function status(): string { return NightLightService.statusText(); }

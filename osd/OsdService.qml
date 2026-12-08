@@ -21,7 +21,7 @@ Singleton {
     id: root
 
     // ---- Public state read by the Osd window ----
-    property string currentKind: ""    // "" | "volume" | "mic" | "caps" | "num" | "brightness" | "layout"
+    property string currentKind: ""    // "" | "volume" | "mic" | "caps" | "num" | "brightness" | "monitor" | "layout"
 
     // Volume — live values for the bar/text.
     readonly property var sink: Pipewire.defaultAudioSink
@@ -39,9 +39,19 @@ Singleton {
     property bool capsOn: false
     property bool numOn: false
 
-    // Brightness (raw + ratio + has-it flag)
-    property real brightnessRatio: 0
-    property bool hasBrightness: false
+    // Brightness. brightnessRatio and hasBrightness describe the screen the
+    // bar's controls act on: an external monitor that answers DDC/CI when one
+    // is connected, otherwise the laptop backlight.
+    property real laptopRatio: 0
+    property bool hasLaptop: false
+    // DDC/CI has no sysfs node to poll, so monitorRatio is read when the
+    // screens change and then kept up to date by setBrightness.
+    property int monitorBus: -1
+    property int monitorMax: 100
+    property real monitorRatio: 0
+    readonly property bool useMonitor: monitorBus >= 0
+    readonly property real brightnessRatio: useMonitor ? monitorRatio : laptopRatio
+    readonly property bool hasBrightness: useMonitor || hasLaptop
 
     // Layout — written from shell.qml when it sees Compositor.currentLayout change.
     property string layoutName: ""
@@ -71,6 +81,13 @@ Singleton {
     function setBrightness(ratio) {
         if (!hasBrightness) return;
         const r = Math.max(0, Math.min(1, ratio));
+        if (useMonitor) {
+            monitorRatio = r;
+            _pendingValue = Math.round(r * monitorMax);
+            _writeMonitor();
+            show("monitor");
+            return;
+        }
         const pct = Math.round(r * 100);
         brightnessSetter.command = ["brightnessctl", "set", pct + "%"];
         brightnessSetter.running = true;
@@ -90,6 +107,64 @@ Singleton {
                     console.warn("[OsdService] brightnessctl:", line.trim());
             }
         }
+    }
+
+    // ---- External monitor (DDC/CI through ddcutil) ----
+    //
+    // A write takes about 0.1 s and a dragged slider asks far more often, so
+    // only the latest value is kept while one is in flight.
+    property int _pendingValue: -1
+
+    function _writeMonitor() {
+        if (monitorSetter.running || _pendingValue < 0 || monitorBus < 0) return;
+        monitorSetter.command = ["ddcutil", "--bus", String(monitorBus),
+                                 "setvcp", "10", String(_pendingValue), "--noverify"];
+        _pendingValue = -1;
+        monitorSetter.running = true;
+    }
+
+    function refreshMonitor() {
+        if (!monitorProbe.running && !monitorSetter.running) monitorProbe.running = true;
+    }
+
+    Process {
+        id: monitorSetter
+        onRunningChanged: if (!running) root._writeMonitor()
+    }
+
+    // Prints "bus value max" for the first external monitor that answers,
+    // otherwise "none". Also "none" when ddcutil is not installed.
+    Process {
+        id: monitorProbe
+        running: true
+        command: ["sh", "-c", `
+for c in /sys/class/drm/card*-HDMI-A-* /sys/class/drm/card*-DP-*; do
+  [ "$(cat $c/status 2>/dev/null)" = connected ] || continue
+  d=$(readlink -f $c/ddc 2>/dev/null)
+  [ -e "$d" ] || d=$(ls -d $c/i2c-* 2>/dev/null | head -n1)
+  set -- $(timeout 3 ddcutil --bus "\${d##*i2c-}" getvcp 10 --brief 2>/dev/null)
+  if [ "$1" = VCP ]; then echo "\${d##*i2c-} $4 $5"; exit 0; fi
+done
+echo none
+`]
+        stdout: SplitParser {
+            splitMarker: "\n"
+            onRead: line => {
+                const parts = line.trim().split(/\s+/);
+                const max = parseInt(parts[2]);
+                if (!(max > 0)) { root.monitorBus = -1; return; }
+                root.monitorMax = max;
+                root.monitorRatio = parseInt(parts[1]) / max;
+                root.monitorBus = parseInt(parts[0]);
+            }
+        }
+    }
+
+    // A monitor is not ready for DDC the instant it appears.
+    Timer { id: monitorSettle; interval: 2000; onTriggered: root.refreshMonitor() }
+    Connections {
+        target: Quickshell
+        function onScreensChanged() { monitorSettle.restart(); }
     }
 
     // ---- Volume feedback player ----
@@ -318,8 +393,8 @@ done
 
                 // Brightness — only if the device exists (m > 0).
                 if (m > 0) {
-                    root.hasBrightness = true;
-                    root.brightnessRatio = b / m;
+                    root.hasLaptop = true;
+                    root.laptopRatio = b / m;
                     if (root._lastBrightnessRaw < 0) {
                         root._lastBrightnessRaw = b;
                     } else if (b !== root._lastBrightnessRaw) {

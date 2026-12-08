@@ -110,7 +110,8 @@ PanelWindow {
                 case "mic":        return micContent;
                 case "caps":
                 case "num":        return lockContent;
-                case "brightness": return brightnessContent;
+                case "brightness":
+                case "monitor":    return brightnessContent;
                 case "layout":     return layoutContent;
                 default:           return null;
                 }
@@ -296,6 +297,8 @@ PanelWindow {
         id: brightnessContent
         Row {
             spacing: 12
+            readonly property real ratio: OsdService.currentKind === "monitor"
+                ? OsdService.monitorRatio : OsdService.laptopRatio
 
             Text {
                 anchors.verticalCenter: parent.verticalCenter
@@ -313,14 +316,14 @@ PanelWindow {
             ProgressBar {
                 anchors.verticalCenter: parent.verticalCenter
                 width: 160
-                value: OsdService.brightnessRatio
+                value: parent.ratio
             }
 
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 width: 50
                 horizontalAlignment: Text.AlignRight
-                text: Math.round(OsdService.brightnessRatio * 100) + "%"
+                text: Math.round(parent.ratio * 100) + "%"
                 color: Theme.text
                 font.family: Theme.fontMono
                 font.pixelSize: Theme.fontSizeNormal

@@ -102,21 +102,33 @@ ShellRoot {
 //         WallpaperLayer { }
     }
 
+    // Screens that get a bar. One with a live wallpaper stays bare, unless
+    // that would leave every screen without one.
+    readonly property var barScreens: {
+        const all = Quickshell.screens;
+        if (!Local.get("hideBarOnLive", true)) return all;
+        let withBar = [];
+        for (const s of all) {
+            if (!WallpaperService.isLive(s.name)) withBar.push(s);
+        }
+        return withBar.length > 0 ? withBar : all;
+    }
+
     // Bar — one per monitor. Two styles, picked in Settings > Layout.
     Variants {
-        model: Local.get("barStyle", "diagonal") === "minimal" ? [] : Quickshell.screens
+        model: Local.get("barStyle", "diagonal") === "minimal" ? [] : root.barScreens
 
         Bar { }
     }
     Variants {
         model: Local.get("barStyle", "diagonal") === "minimal"
-            && !Local.get("minimalBlur", false) ? Quickshell.screens : []
+            && !Local.get("minimalBlur", false) ? root.barScreens : []
 
         MinimalBar { }
     }
     Variants {
         model: Local.get("barStyle", "diagonal") === "minimal"
-            && Local.get("minimalBlur", false) ? Quickshell.screens : []
+            && Local.get("minimalBlur", false) ? root.barScreens : []
 
         MinimalBar { frosted: true }
     }

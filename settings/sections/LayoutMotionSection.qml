@@ -68,6 +68,11 @@ Column {
         label: "minimalBlur"
         defaultValue: false
     }
+    ToggleRow {
+        settingKey: "hideBarOnLive"
+        label: "hideBarOnLive"
+        defaultValue: true
+    }
     NumberSlider {
         settingKey: "minimalBarOpacity"
         label: "minimalOpacity"

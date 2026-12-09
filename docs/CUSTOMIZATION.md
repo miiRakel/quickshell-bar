@@ -419,6 +419,7 @@ Save the file and your running shell picks the changes up immediately.
 | `barStyle` | string | `"diagonal"` | `"diagonal"` is the edge-attached bar, `"minimal"` a floating translucent one. |
 | `monochrome` | bool | `false` | Grey palette. The shell only stores it; an external theme sync has to act on it. |
 | `minimalBlur` | bool | `false` | Frosted glass behind the minimal bar. Needs the Hyprland layer rule for `quickshell-minimal-glass`. |
+| `hideBarOnLive` | bool | `true` | No bar on a screen where skwd plays a video or scene. Never hides the last bar. |
 | `minimalBarOpacity` | int (%) | `38` | Background opacity of the minimal bar. |
 | `minimalBarGrey` | int (%) | `24` | How far its background is pulled toward the text colour. |
 | `radius` | int (px) | `6` | Corner radius for popups, cards, tiles |

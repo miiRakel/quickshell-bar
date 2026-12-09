@@ -223,6 +223,40 @@ find -L "$folder" -maxdepth 1 -type f -not -name '.*' \\
         scanProc.running = true;
     }
 
+    // ---- Live wallpaper (skwd) ----
+
+    // skwd records what plays on each output in outputs.json. A video or a
+    // scene there makes the screen a moving picture, which the bar would
+    // cover. Keyed by output name; shell.qml leaves the bar off those.
+    property var liveOutputs: ({})
+
+    function isLive(name) {
+        return root.liveOutputs[name] === true;
+    }
+
+    function _takeOutputs() {
+        let live = {};
+        try {
+            const o = JSON.parse(outputsFile.text());
+            for (const n in o) {
+                if (o[n].type === "video" || o[n].type === "we") live[n] = true;
+            }
+        } catch (e) {
+            // Caught mid-write: keep what we had, the next change reloads.
+            return;
+        }
+        root.liveOutputs = live;
+    }
+
+    FileView {
+        id: outputsFile
+        path: (Quickshell.env("HOME") || "") + "/.cache/skwd-wall-v2/outputs.json"
+        printErrors: false
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: root._takeOutputs()
+    }
+
     // ---- Persistence ----
 
     function _persist() {

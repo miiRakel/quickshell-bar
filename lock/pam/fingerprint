@@ -1,0 +1,5 @@
+#%PAM-1.0
+# Fingeravtryck för låsskärmen. Körs vid sidan av lösenordet (/etc/pam.d/qslock),
+# utan pam_faillock: ett missat finger räknas inte som misslyckad inloggning.
+auth      required  pam_fprintd.so max-tries=5 timeout=60
+account   required  pam_permit.so

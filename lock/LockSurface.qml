@@ -1,10 +1,10 @@
 // LockSurface.qml
-// Per-screen lock UI: blurred wallpaper background + centered clock,
-// date and password input. Quickshell instantiates one per ShellScreen
-// via the `surface: Component { LockSurface { } }` in Lock.qml.
+// Per-screen lock UI: LockFace for the look, plus the invisible password field
+// and the mouse handling. Quickshell instantiates one per ShellScreen via the
+// `surface: Component { LockSurface { } }` in Lock.qml. All state is in
+// LockService, so every screen shows the same thing.
 
 import QtQuick
-import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
 import qs
@@ -20,7 +20,7 @@ WlSessionLockSurface {
     // transparent WlSessionLockSurface backgrounds are buggy).
     color: "black"
 
-    // Live ticking clock for the centered display.
+    // Live ticking clock.
     //
     // We deliberately use a plain Timer + `new Date()` instead of
     // Quickshell's SystemClock here. SystemClock's internal timer is
@@ -43,247 +43,82 @@ WlSessionLockSurface {
         onTriggered: surface.now = new Date()
     }
 
-    // skwd's current wallpaper, read once when the lock surface is created.
-    FileView {
-        id: skwdWall
-        path: Quickshell.env("HOME") + "/.cache/skwd-wall-v2/last-wallpaper.json"
-        blockLoading: true
-    }
-    readonly property string skwdPath: {
-        try { return JSON.parse(skwdWall.text()).path || ""; } catch (e) { return ""; }
-    }
-
-    // ---- Background: wallpaper + blur + darkening overlay ----
-
-    Image {
-        id: wallpaper
+    LockFace {
         anchors.fill: parent
-        // Per-monitor wallpaper from the in-shell module. Falls back to
-        // WallpaperService.lastSetPath inside pathFor() for hot-plugged
-        // monitors with no saved entry. Empty string → solid bg.
-        source: surface.skwdPath !== "" ? "file://" + surface.skwdPath
-                                        : WallpaperService.pathFor(surface.screen ? surface.screen.name : "")
-        visible: source.toString() !== ""
-        fillMode: Image.PreserveAspectCrop
-        asynchronous: true
-        // Downscale at decode time so a 4K JPEG doesn't keep its full pixel
-        // buffer in memory just to be blurred for a small screen.
-        sourceSize.width: surface.width
-        sourceSize.height: surface.height
-
-        // MultiEffect requires the source item to be layered (rendered to an
-        // offscreen FBO) before the shader can sample it.
-        layer.enabled: true
-        layer.effect: MultiEffect {
-            blurEnabled: true
-            blur: 0.5          // 0..1 normalized strength
-            blurMax: 64        // max kernel radius in px
-            blurMultiplier: 1.0
-        }
+        // LockService keeps the wallpaper from before the screens went away.
+        wallpaperSource: LockService.wallpaperPath !== "" ? "file://" + LockService.wallpaperPath
+            : WallpaperService.pathFor(surface.screen ? surface.screen.name : "")
+        userName: Quickshell.env("USER")
+        now: surface.now
+        typed: LockService.buffer.length
+        attention: LockService.awake
+        result: LockService.result
+        method: LockService.method
+        leaving: LockService.leaving
+        introSerial: LockService.introSerial
+        waitingText: LockService.pamChecking ? "Verifying password"
+            : LockService.fingerListening ? "Finger verifying · Password ready"
+            : "Password ready"
+        failedText: LockService.pamError.length > 0 ? LockService.pamError : "Try again"
     }
 
-    // Solid background if no wallpaper resolved (parses missing, file gone).
-    Rectangle {
+    // Mouse: any real movement brings up the field. The pointer is hidden.
+    MouseArea {
+        id: pointer
         anchors.fill: parent
-        visible: !wallpaper.visible
-        color: Theme.bg
+        hoverEnabled: true
+        cursorShape: Qt.BlankCursor
+        // The first position is where the pointer already was at lock time.
+        property real lastX: -1
+        property real lastY: -1
+        onPositionChanged: mouse => {
+            if (pointer.lastX >= 0
+                    && Math.abs(mouse.x - pointer.lastX) + Math.abs(mouse.y - pointer.lastY) < 12)
+                return;
+            if (pointer.lastX >= 0) LockService.pointerMoved();
+            pointer.lastX = mouse.x;
+            pointer.lastY = mouse.y;
+        }
+        onClicked: { passField.forceActiveFocus(); LockService.poke(); }
     }
 
-    // Darkening overlay — pushes contrast for the centered text without
-    // hiding the wallpaper entirely. 40 % is a reasonable balance.
-    Rectangle {
-        anchors.fill: parent
-        color: Theme.bg
-        opacity: 0.45
-    }
-
-    // ---- Centered content ----
-    //
-    // Centered Column laid out top-to-bottom:
-    //   1. Clock cluster (HH : MM split into 3 Texts; colon dimmed for visual
-    //      rhythm; whole cluster drop-shadowed for depth on busy wallpapers).
-    //   2. Date.
-    //   3. Glassy panel: password input + status text.
-    //   4. NowPlayingCard (auto-hides when no MPRIS player).
-
-    Column {
-        anchors.centerIn: parent
-        spacing: 16
-
-        // ---- Clock cluster ----
-        //
-        // Wrapped in an Item with explicit size so MultiEffect can layer it
-        // and the drop shadow has a fixed bounding box. Three Texts share
-        // the shell-wide mono typeface (Iosevka via Theme.fontMono).
-        Item {
-            id: clockBox
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: clockRow.width
-            height: clockRow.height
-
-            Row {
-                id: clockRow
-                spacing: 0
-
-                Text {
-                    text: Qt.formatDateTime(surface.now, "HH")
-                    color: Theme.text
-                    font.family: Theme.fontMono
-                    font.pixelSize: 144
-                }
-                Text {
-                    text: ":"
-                    color: Theme.text
-                    opacity: 0.35
-                    font.family: Theme.fontMono
-                    font.pixelSize: 144
-                }
-                Text {
-                    text: Qt.formatDateTime(surface.now, "mm")
-                    color: Theme.text
-                    font.family: Theme.fontMono
-                    font.pixelSize: 144
-                }
-            }
-
-            // Drop shadow under the whole HH:MM cluster. Adds depth on busy
-            // wallpapers without darkening the text itself.
-            layer.enabled: true
-            layer.effect: MultiEffect {
-                shadowEnabled: true
-                shadowColor: "#000000"
-                shadowVerticalOffset: 4
-                shadowHorizontalOffset: 0
-                shadowBlur: 1.0
-                shadowOpacity: 0.45
-            }
+    // The password field is never drawn; LockFace shows one mark per character.
+    // A TextInput rather than raw key events, so dead keys and compose work.
+    TextInput {
+        id: passField
+        width: 1
+        height: 1
+        opacity: 0
+        echoMode: TextInput.Password
+        // Blocked while the screens are dark: keystrokes then are a wake
+        // gesture aimed at a black screen, and key repeat turns one of them
+        // into dozens.
+        readOnly: LockService.pamChecking || LockService.inputBlocked
+                  || LockService.result === "verified"
+        Component.onCompleted: {
+            text = LockService.buffer;
+            forceActiveFocus();
         }
+        onTextEdited: LockService.buffer = text
 
-        // ---- Date ----
-        Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: Qt.formatDateTime(surface.now, "dddd · MMMM d")
-            color: Theme.text
-            opacity: 0.85
-            font.family: Theme.fontMono
-            font.pixelSize: 18
-            font.letterSpacing: 0.5
-        }
-
-        // ---- Glassy panel: input + status ----
-        //
-        // Semi-transparent white over the already-blurred wallpaper gives a
-        // genuine glass feel; the darker input rectangle inside provides
-        // contrast. 360 px wide to match NowPlayingCard below.
-        Rectangle {
-            id: inputCard
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: 360
-            height: inputCol.height + 32     // 16 px top + bottom padding
-            radius: 14
-            color: Qt.rgba(1, 1, 1, 0.10)
-            border.color: Qt.rgba(1, 1, 1, 0.18)
-            border.width: 1
-
-            Column {
-                id: inputCol
-                anchors {
-                    left: parent.left
-                    right: parent.right
-                    verticalCenter: parent.verticalCenter
-                    leftMargin: 16
-                    rightMargin: 16
-                }
-                spacing: 10
-
-                // Password input box. Dims while PAM is validating so the
-                // user can clearly see input was received and no further
-                // typing registers until validation finishes.
-                Rectangle {
-                    id: pwBox
-                    width: parent.width
-                    height: 40
-                    radius: Theme.radiusSmall
-                    color: Qt.rgba(0, 0, 0, 0.45)
-
-                    opacity: LockService.pamChecking ? 0.45 : 1.0
-                    Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
-
-                    // Border: red while there's an active error message,
-                    // accent while focused, otherwise standard border tone.
-                    border.width: 1
-                    border.color: LockService.pamError.length > 0
-                        ? Theme.error
-                        : (passField.activeFocus ? Theme.text : Qt.rgba(1, 1, 1, 0.20))
-                    Behavior on border.color { ColorAnimation { duration: Theme.animFast } }
-
-                    TextInput {
-                        id: passField
-                        anchors {
-                            fill: parent
-                            leftMargin: 14
-                            rightMargin: 14
-                        }
-                        verticalAlignment: TextInput.AlignVCenter
-                        color: Theme.text
-                        font.family: Theme.fontMono
-                        font.pixelSize: Theme.fontSizeXL
-                        echoMode: TextInput.Password
-                        passwordCharacter: "●"
-                        selectByMouse: false
-                        clip: true
-                        // Blocked while the screens are dark: keystrokes then
-                        // are a wake gesture aimed at a black screen, and key
-                        // repeat turns one of them into dozens.
-                        readOnly: LockService.pamChecking || LockService.inputBlocked
-                        Component.onCompleted: forceActiveFocus()
-
-                        Keys.onPressed: event => {
-                            // A password is typed, never held. Dropping
-                            // auto-repeat costs nothing and means a key held
-                            // down -- to wake a dark screen, say -- adds at
-                            // most one character instead of 30 a second. This
-                            // also stops the settle window above from having
-                            // to be tuned against how long a panel takes to
-                            // physically light up.
-                            if (event.isAutoRepeat) {
-                                event.accepted = true;
-                                return;
-                            }
-                            if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                                if (!LockService.pamChecking && passField.text.length > 0) {
-                                    LockService.respond(passField.text);
-                                }
-                                event.accepted = true;
-                            } else if (event.key === Qt.Key_Escape) {
-                                if (!LockService.pamChecking) passField.text = "";
-                                event.accepted = true;
-                            }
-                        }
-                    }
-                }
-
-                // Status line — error in red if present (persists across the
-                // PAM auto-restart until the user attempts a new password),
-                // else the current PAM prompt ("Password:") or "Locked".
-                Text {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: LockService.pamError.length > 0
-                        ? LockService.pamError
-                        : (LockService.pamMessage || "Locked")
-                    color: LockService.pamError.length > 0
-                        ? Theme.errorBright
-                        : Theme.text
-                    opacity: LockService.pamError.length > 0 ? 1.0 : 0.7
-                    font.family: Theme.fontMono
-                    font.pixelSize: Theme.fontSizeNormal
-                }
+        Keys.onPressed: event => {
+            // A password is typed, never held. Dropping auto-repeat means a
+            // key held down -- to wake a dark screen, say -- adds at most one
+            // character instead of 30 a second.
+            if (event.isAutoRepeat || LockService.inputBlocked) {
+                event.accepted = true;
+                return;
             }
-        }
-
-        // ---- Now-playing card (only when MPRIS has an active track) ----
-        NowPlayingCard {
-            anchors.horizontalCenter: parent.horizontalCenter
+            if (event.key === Qt.Key_Escape) {
+                LockService.dismiss();
+                event.accepted = true;
+                return;
+            }
+            LockService.poke();
+            if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                LockService.submit();
+                event.accepted = true;
+            }
         }
     }
 
@@ -291,38 +126,21 @@ WlSessionLockSurface {
     Connections {
         target: LockService
 
-        // Refocus the input on lock open (covers wake-from-suspend etc.).
-        // The compositor will route keys to whichever surface actually
-        // holds keyboard focus among the multi-monitor surfaces.
+        // Keep every screen's field equal to the shared buffer, so it does not
+        // matter which one has the keyboard.
+        function onBufferChanged() {
+            if (passField.text !== LockService.buffer) passField.text = LockService.buffer;
+        }
+
+        // Refocus on lock open and when the screens come back.
         function onLockedChanged() {
-            if (LockService.locked) {
-                // Defensive: surfaces are destroyed on unlock, so this should
-                // already be empty. Not worth depending on that for something
-                // that would silently carry a password between lock sessions.
-                passField.text = "";
-                Qt.callLater(() => passField.forceActiveFocus());
-            }
+            if (LockService.locked) Qt.callLater(() => passField.forceActiveFocus());
         }
-
-        // Screens came back. Anything collected while they were dark was
-        // typed blind, so drop it rather than making the user notice a field
-        // full of bullets and clear it by hand.
         function onInputBlockedChanged() {
-            if (!LockService.inputBlocked) {
-                passField.text = "";
-                Qt.callLater(() => passField.forceActiveFocus());
-            }
+            if (!LockService.inputBlocked) Qt.callLater(() => passField.forceActiveFocus());
         }
-
-        // PAM rejected the attempt — clear the failed password from the
-        // field so the user can immediately type a fresh one. (On success
-        // the surface goes away when locked drops to false, so no clear
-        // needed there.)
-        function onPamErrorChanged() {
-            if (LockService.pamError.length > 0) {
-                passField.text = "";
-                Qt.callLater(() => passField.forceActiveFocus());
-            }
+        function onPamCheckingChanged() {
+            if (!LockService.pamChecking) Qt.callLater(() => passField.forceActiveFocus());
         }
     }
 }

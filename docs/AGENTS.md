@@ -140,7 +140,7 @@ The shell separates **state** (singletons) from **rendering** (regular types):
 | `MediaService` | currentPlayer, playback state, cachedArtUrl, transport actions |
 | `NotificationService` | tracked notifications, popup queue, DND state, current screen |
 | `OsdService` | currentKind (`volume`/`mic`/`caps`/`num`/`brightness`/`layout`), brightness/volume/mic/layout/caps state, show()/setBrightness() |
-| `LockService` | locked state, PAM context (wallpaper now read from WallpaperService) |
+| `LockService` | locked state, two PAM contexts (password via `/etc/pam.d/qslock`, fingerprint via `lock/pam/fingerprint`, needs fprintd), the state `lock/LockFace.qml` draws on every screen, and the wallpaper kept from before the screens went away (the wallpaper service swaps pictures while only the stand-in screen exists). Preview the look without locking: `qs -p LockPreview.qml` |
 | `LauncherService` | popupOpen, query, filtered, frecency |
 | `ClipboardService` | popupOpen, entries (cliphist-backed) |
 | `NetworkService` | wired/wifi state, networks list, connect/forget actions. Native `Quickshell.Networking`; translates the native types back to the nmcli-shaped contract the view expects |

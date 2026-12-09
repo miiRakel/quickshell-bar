@@ -17,8 +17,11 @@ pragma Singleton
 //        Success → locked=false (unlock); pamError cleared
 //        Failed  → pamError="Authentication failed"; pam restarted for retry
 //
-// Multi-monitor: one PamContext shared across all WlSessionLockSurface
-// instances; password fields all point at LockService.respond().
+// Multi-monitor: the PamContexts and the whole state of the lock face live
+// here, so every WlSessionLockSurface shows the same thing.
+//
+// Two ways in, running side by side: the password (pam) and the fingerprint
+// reader (finger). Either one succeeding calls succeed().
 //
 // Wallpaper: the lock surfaces read their blurred background directly from
 // WallpaperService now (per-monitor, via WallpaperService.pathFor(screen.name)).
@@ -30,6 +33,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Pam
 import qs
+import qs.compositor
 
 Singleton {
     id: root
@@ -96,22 +100,190 @@ Singleton {
         repeat: false
     }
 
-    onScreensBlankedChanged: if (!root.screensBlanked) settleTimer.restart()
+    onScreensBlankedChanged: {
+        if (root.screensBlanked) {
+            fingerRetry.stop();
+            finger.abort();
+            return;
+        }
+        settleTimer.restart();
+        if (root.locked) {
+            root._fingerQuickFails = 0;
+            root.replayIntro();
+            root.startFinger();
+        }
+    }
 
     // Defensive: if respond() runs before PAM has called responseRequired
     // (e.g. very-early submit at lock-open before the prompt arrived),
     // park the text here and submit it on the next responseRequired edge.
     property string _pendingResponse: ""
 
+    // ---- Wallpaper ----
+    //
+    // The lock shows skwd's current wallpaper. When the last real screen goes
+    // away, skwd swaps in the picture saved for its stand-in output "FALLBACK"
+    // and keeps it until a real screen is back, so the file cannot be trusted
+    // then. A change is only taken while at least one real screen exists.
+    property string wallpaperPath: ""
+
+    function _hasRealScreen() {
+        for (const s of Quickshell.screens) {
+            if (!Compositor.isStandInScreen(s.name)) return true;
+        }
+        return false;
+    }
+
+    function _takeWallpaper() {
+        if (!root._hasRealScreen()) return;
+        try {
+            const p = JSON.parse(wallFile.text()).path;
+            if (p) root.wallpaperPath = p;
+        } catch (e) { }
+    }
+
+    FileView {
+        id: wallFile
+        path: Quickshell.env("HOME") + "/.cache/skwd-wall-v2/last-wallpaper.json"
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: root._takeWallpaper()
+    }
+
+    // ---- Lock face ----
+
+    property bool awake: false          // the square with the field, not the clock
+    property string buffer: ""          // the password being typed
+    property string result: "waiting"   // waiting | verified | failed
+    property string method: ""          // what let the user in
+    property bool leaving: false        // exit animation running
+    property int introSerial: 0         // bumped to draw the frame again
+    readonly property bool fingerListening: finger.active
+
+    property int _fingerQuickFails: 0
+    property real _fingerStarted: 0
+
+    // Something was done at the keyboard or mouse: show the field.
+    function poke() {
+        if (!root.locked || root.result === "verified") return;
+        root.awake = true;
+        awakeTimer.restart();
+        root.startFinger();
+    }
+
+    // The mouse is ignored right after waking, so that the clock is seen.
+    function pointerMoved() {
+        if (!introHold.running && !root.inputBlocked) root.poke();
+    }
+
+    // Back to the clock.
+    function dismiss() {
+        if (root.result === "verified" || root.pamChecking) return;
+        awakeTimer.stop();
+        root.awake = false;
+        root.buffer = "";
+    }
+
+    function submit() {
+        if (root.pamChecking || root.inputBlocked || root.result === "verified") return;
+        if (root.buffer.length > 0) root.respond(root.buffer);
+    }
+
+    function replayIntro() {
+        root.dismiss();
+        root.introSerial += 1;
+        introHold.restart();
+    }
+
+    function succeed(by) {
+        if (!root.locked || root.result === "verified") return;
+        awakeTimer.stop();
+        failTimer.stop();
+        root.method = by;
+        root.result = "verified";
+        leaveTimer.restart();
+        unlockTimer.restart();
+    }
+
+    function reject() {
+        if (root.result === "verified") return;
+        root.result = "failed";
+        root.awake = true;
+        failTimer.restart();
+        awakeTimer.restart();
+    }
+
+    function startFinger() {
+        if (!root.locked || root.screensBlanked || root.result === "verified") return;
+        // Three instant failures mean there is no usable reader: stop trying.
+        if (finger.active || fingerRetry.running || root._fingerQuickFails >= 3) return;
+        root._fingerStarted = Date.now();
+        finger.start();
+    }
+
+    function _resetFace() {
+        awakeTimer.stop();
+        failTimer.stop();
+        leaveTimer.stop();
+        unlockTimer.stop();
+        root.awake = false;
+        root.buffer = "";
+        root.result = "waiting";
+        root.method = "";
+        root.leaving = false;
+    }
+
+    function _unlock() {
+        root.locked = false;
+        root.pamError = "";
+        root.pamMessage = "";
+        fingerRetry.stop();
+        finger.abort();
+        root._resetFace();
+    }
+
+    Timer { id: awakeTimer; interval: 10000; onTriggered: root.dismiss() }
+    Timer { id: introHold; interval: 1500 }
+    Timer { id: failTimer; interval: 1600; onTriggered: root.result = "waiting" }
+    Timer { id: leaveTimer; interval: 650; onTriggered: root.leaving = true }
+    // The unlock runs on its own clock, not on an animation finishing, so a
+    // fault in the drawing can never keep an authenticated user locked out.
+    Timer { id: unlockTimer; interval: 1300; onTriggered: root._unlock() }
+    Timer { id: fingerRetry; interval: 1500; onTriggered: root.startFinger() }
+
+    // A jump in the wall clock means the machine was suspended.
+    Timer {
+        interval: 1000
+        repeat: true
+        running: root.locked
+        property real last: 0
+        onRunningChanged: last = Date.now()
+        onTriggered: {
+            const t = Date.now();
+            if (t - last > 5000) {
+                root._fingerQuickFails = 0;
+                finger.abort();
+                fingerRetry.restart();
+                root.replayIntro();
+            }
+            last = t;
+        }
+    }
+
     // ---- Public methods ----
 
     function lock() {
-        if (root.locked) return;        // idempotent — IdleService and IPC may both call
+        // Asked to lock while the unlock animation is still running (lid
+        // closed just after the finger): call the unlock off and stay locked.
+        if (root.locked && root.result !== "verified") return;   // idempotent
+        root._resetFace();
         root.pamError = "";
         root.pamMessage = "";
+        root._fingerQuickFails = 0;
         root.locked = true;
         // Start PAM. Conversation will fire pamMessage / responseRequired.
         if (!pam.active) pam.active = true;
+        root.startFinger();
     }
 
     function respond(text) {
@@ -167,14 +339,15 @@ Singleton {
             // PAM finished — re-enable the input regardless of outcome.
             root.pamChecking = false;
             if (result === PamResult.Success) {
-                // Authenticated. Drop the lock; clear transient state.
-                root.locked = false;
+                // Authenticated. succeed() animates and then drops the lock.
                 root.pamError = "";
-                root.pamMessage = "";
                 root.pamActive = false;
+                root.succeed("Password");
             } else if (result === PamResult.Failed) {
                 root.pamError = "Authentication failed";
                 root.pamActive = false;
+                root.buffer = "";
+                root.reject();
                 // Restart PAM so the user can immediately retry. The error
                 // text persists until the next respond() (i.e. until the
                 // user actually attempts a new password).
@@ -187,6 +360,8 @@ Singleton {
                 console.warn("[LockService] PAM error result:", result);
                 root.pamError = "PAM error — try again";
                 root.pamActive = false;
+                root.buffer = "";
+                root.reject();
                 Qt.callLater(() => {
                     if (root.locked) pam.active = true;
                 });
@@ -196,6 +371,33 @@ Singleton {
             console.warn("[LockService] PAM error:", err);
             root.pamChecking = false;
             root.pamError = "PAM error — try again";
+        }
+    }
+
+    // ---- Fingerprint ----
+
+    PamContext {
+        id: finger
+        configDirectory: Quickshell.shellDir + "/lock/pam"
+        config: "fingerprint"
+
+        // pam_fprintd reports a finger that did not match as an error message.
+        onPamMessage: if (finger.messageIsError) root.reject()
+        onCompleted: result => {
+            if (!root.locked) return;
+            if (result === PamResult.Success) {
+                root.succeed("Finger");
+                return;
+            }
+            // Timed out, too many misses, or no reader.
+            root._fingerQuickFails = Date.now() - root._fingerStarted < 2000
+                ? root._fingerQuickFails + 1 : 0;
+            fingerRetry.restart();
+        }
+        onError: err => {
+            console.warn("[LockService] fingerprint PAM error:", err);
+            root._fingerQuickFails += 1;
+            fingerRetry.restart();
         }
     }
 }

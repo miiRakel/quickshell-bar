@@ -130,26 +130,13 @@ Singleton {
         }
     }
 
-    // Let outputs settle before asking for the lock.
-    //
-    // Hyprland 0.56 kills the lock client when a lock surface is requested
-    // for an output that is being torn down: SessionLock.cpp logs "monitor is
-    // gone for output resource", never creates the requested object, and then
-    // drops us with "invalid object". The compositor is left locked with no
-    // client, i.e. the red "lockscreen app died" screen. That is exactly what
-    // happens when the lid is closed and the only external monitor is pulled:
-    // logind announces suspend while that output is still disappearing.
-    // Fixed upstream in Hyprland 0.57; this delay can go once that is installed.
-    Timer {
-        id: lockSettle
-        interval: 1500
-        repeat: false
-        onTriggered: root._lockForSleep()
-    }
-
     // Backstop for the release. Inside logind's 5 s InhibitDelayMaxSec so we
-    // always release on our own terms rather than being overridden. Covers
-    // the settle delay above plus the lock itself.
+    // always release on our own terms rather than being overridden.
+    //
+    // The lock is requested the moment the signal arrives. Hyprland 0.56 used to
+    // drop a lock client that asked for a surface on an output being torn down
+    // (lid closed, last monitor pulled), which a 1.5 s delay here worked around.
+    // Hyprland 0.57 survives it, tried ten times in a nested session.
     Timer {
         id: releaseWatchdog
         interval: 4000
@@ -157,7 +144,6 @@ Singleton {
         onTriggered: {
             console.warn("[SleepService] lock surface not confirmed in",
                 releaseWatchdog.interval + "ms; suspending anyway");
-            lockSettle.stop();
             LockService.lock();
             root._releaseInhibitor();
         }
@@ -183,8 +169,8 @@ Singleton {
             root._releaseInhibitor();
             return;
         }
-        lockSettle.restart();
         releaseWatchdog.restart();
+        root._lockForSleep();
     }
 
     function _lockForSleep() {
@@ -194,12 +180,8 @@ Singleton {
 
     function _onResume() {
         root.sleeping = false;
-        // Never come back unlocked, even if the machine resumed before the
-        // settle delay ran out.
-        if (lockSettle.running) {
-            lockSettle.stop();
-            LockService.lock();
-        }
+        // Never come back unlocked, even if the lock request never ran.
+        if (!LockService.locked) LockService.lock();
         // Re-arm for the next cycle. Deliberately does NOT unlock: coming
         // back from suspend is not authentication.
         root._takeInhibitor();

@@ -137,6 +137,15 @@ Singleton {
         if (backend && backend.dispatchDpms) backend.dispatchDpms(on);
     }
 
+    // True for the name a compositor gives its stand-in screen while no real
+    // one is connected, and for an empty name. Optional per backend: a backend
+    // that does not say is taken to have no stand-in. Used by the lock screen,
+    // since the wallpaper service swaps pictures for that screen.
+    function isStandInScreen(name) {
+        if (!name) return true;
+        return !!(backend && backend.isStandInScreen && backend.isStandInScreen(name));
+    }
+
     // kelvin > 0   -> warm the display to that colour temperature
     // kelvin === 0 -> identity (filter off)
     //

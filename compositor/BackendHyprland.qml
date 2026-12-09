@@ -175,6 +175,9 @@ QtObject {
             + (on ? "enable" : "disable") + '" })');
     }
 
+    // The monitor Hyprland creates when the last real one disappears.
+    function isStandInScreen(name) { return name === "FALLBACK"; }
+
     // Night light, via hyprsunset.
     //
     // Deliberately NOT Hyprland.dispatch(): hyprsunset is an hyprctl

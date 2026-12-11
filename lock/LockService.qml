@@ -34,6 +34,7 @@ import Quickshell.Io
 import Quickshell.Services.Pam
 import qs
 import qs.compositor
+import qs.wallpaper
 
 Singleton {
     id: root
@@ -125,7 +126,10 @@ Singleton {
     // away, skwd swaps in the picture saved for its stand-in output "FALLBACK"
     // and keeps it until a real screen is back, so the file cannot be trusted
     // then. A change is only taken while at least one real screen exists.
-    property string wallpaperPath: ""
+    property string _lastStill: ""
+    property string _lastThumb: ""
+    readonly property string wallpaperPath: root._lastStill !== "" ? root._lastStill
+        : (root._stillFromOutputs() || root._lastThumb)
 
     function _hasRealScreen() {
         for (const s of Quickshell.screens) {
@@ -134,11 +138,24 @@ Singleton {
         return false;
     }
 
+    // A still that some real screen shows right now, for when the shell
+    // started after a video was applied and has not seen a picture yet.
+    function _stillFromOutputs() {
+        const o = WallpaperService.skwdOutputs;
+        for (const n in o) {
+            if (!Compositor.isStandInScreen(n) && o[n].type === "static" && o[n].path) return o[n].path;
+        }
+        return "";
+    }
+
+    // A video or scene cannot be drawn by Image, and its still is a small
+    // thumbnail, so the lock keeps the last picture instead.
     function _takeWallpaper() {
         if (!root._hasRealScreen()) return;
         try {
-            const p = JSON.parse(wallFile.text()).path;
-            if (p) root.wallpaperPath = p;
+            const w = JSON.parse(wallFile.text());
+            if (w.path && (w.type === undefined || w.type === "static")) root._lastStill = w.path;
+            else if (w.thumb) root._lastThumb = w.thumb;
         } catch (e) { }
     }
 

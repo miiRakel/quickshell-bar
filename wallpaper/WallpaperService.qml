@@ -229,6 +229,8 @@ find -L "$folder" -maxdepth 1 -type f -not -name '.*' \\
     // scene there makes the screen a moving picture, which the bar would
     // cover. Keyed by output name; shell.qml leaves the bar off those.
     property var liveOutputs: ({})
+    // The whole parsed file, for the lock to find a still on a real screen.
+    property var skwdOutputs: ({})
 
     function isLive(name) {
         return root.liveOutputs[name] === true;
@@ -236,8 +238,9 @@ find -L "$folder" -maxdepth 1 -type f -not -name '.*' \\
 
     function _takeOutputs() {
         let live = {};
+        let o;
         try {
-            const o = JSON.parse(outputsFile.text());
+            o = JSON.parse(outputsFile.text());
             for (const n in o) {
                 if (o[n].type === "video" || o[n].type === "we") live[n] = true;
             }
@@ -246,6 +249,7 @@ find -L "$folder" -maxdepth 1 -type f -not -name '.*' \\
             return;
         }
         root.liveOutputs = live;
+        root.skwdOutputs = o;
     }
 
     FileView {

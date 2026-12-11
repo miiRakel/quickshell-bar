@@ -9,7 +9,6 @@
 
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import Quickshell.Wayland
 import qs
 import qs.lock
@@ -25,19 +24,13 @@ ShellRoot {
         WlrLayershell.namespace: "quickshell-lockpreview"
         color: "black"
 
-        FileView {
-            id: wall
-            path: Quickshell.env("HOME") + "/.cache/skwd-wall-v2/last-wallpaper.json"
-            blockLoading: true
-        }
-
+        // Same picture choice as the real lock. LockService starts no PAM
+        // while nothing is locked, so reading it here is safe.
         LockFace {
             id: face
             anchors.fill: parent
             userName: Quickshell.env("USER")
-            wallpaperSource: {
-                try { return "file://" + JSON.parse(wall.text()).path; } catch (e) { return ""; }
-            }
+            wallpaperSource: LockService.wallpaperPath !== "" ? "file://" + LockService.wallpaperPath : ""
         }
 
         function accept(by) {
